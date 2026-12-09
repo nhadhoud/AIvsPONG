@@ -1,67 +1,30 @@
-**Game features:**
-- Pong on Adafruit CLUE 240×240 display at 60fps
-- Player controls bottom paddle via accelerometer tilt
-- AI controls top paddle via neural network
-- Continuous deflection: ball angle based on hit position relative to paddle centre (offset × 0.8)
-- Ball speed escalation: +0.04× per hit, capped at 2.0×, resets each point
-- Two modes: training (AI learns) and play (frozen weights), switched via buttons A/B
+# AI vs Pong
 
-**Neural network:**
-- Feedforward [6, 9, 1] shape, 73 parameters
-- 6 inputs: ball x, ball y, ball vx, ball vy, own paddle centre, opponent paddle centre
-- 1 output: sigmoid, thresholded with dead zone (< 0.45 left, > 0.55 right, between = stay)
-- Xavier initialisation (1/√fan_in per layer)
-- Sigmoid activation with ±10 clamping
+Pong on the Adafruit CLUE. Tilt the board to move the bottom paddle and play against the AI on the top paddle, or train the AI against a tracking paddle.
 
-**Training:**
-- Backpropagation with momentum (μ = 0.9, lr = 0.35)
-- Per-frame supervised tracking at 70% strength when ball approaches
-- Reward-based reinforcement replay on game events
-- On hit: reward scales with rally length (0.65 to 2.0)
-- On AI miss: punishment proportional to miss distance (-0.3 to -1.0)
-- On opponent miss: reward proportional to opponent miss distance (0.3 to 1.3)
-- Circular experience replay buffer: 30 entries, pre-allocated, no dynamic allocation
-- Adaptive exploration noise: 0.20 at rally start, decays to 0.0 as history fills
-- Weight clipping at ±3.0 with velocity reset to prevent saturation
-- Reinforcement lr_scale capped at 1.0
-- Online learning from human opponent (not self-play)
+## Install
 
-**Optimisations:**
-- Flat weight arrays instead of nested lists
-- Unrolled output layer computation
-- Pre-computed reciprocals (INV_S = 1/240)
-- Cached gradient products (slr_do, slr_dh)
-- Inlined sigmoid derivative
-- Circular buffer with index wrap instead of append/pop
-- Plain float for output bias instead of single-element list
-- Local variable aliasing in forward/train
-- Integer button states instead of string comparison
-- Module-level constants instead of instance attributes
-- Removed redundant offset input (reduced 82 to 73 params)
-- Direct display object access (b.circle not b.getShape())
-- Pre-computed frame interval DT = 1/60
-- Removed all dead code
-- Learning flag skips all training in play mode
+1. Install CircuitPython for the Adafruit CLUE. Back up the files on `CIRCUITPY` and any saved AI state you want to keep before switching versions.
+2. Follow the [CLUE library setup](https://learn.adafruit.com/adafruit-clue/clue-circuitpython-libraries) with the bundle matching your CircuitPython version. The game uses `adafruit_clue` and `adafruit_display_shapes` plus the CLUE library dependencies.
+3. Copy `code.py`, `components.py` and `ai_paddle.py` to the root of `CIRCUITPY`. Reconnect or reset the board to start.
 
-**Persistence:**
-- NVM save/load: 299 bytes (7 header + 73 × 4 float bytes)
-- Byte-by-byte read/write to work around CircuitPython buffer protocol limitation
-- Magic byte 0xAB for validation, shape descriptor for mismatch detection
-- Saves on mode switch from training to play
-- Loads once at boot
-- Persists across power cycles
+## Controls
 
-**Shape selection:**
-- NEAT algorithm on desktop to explore architectures
-- Hardware benchmark tool (optimize_clue.py) tests candidate shapes against 16.67ms budget
-- [6, 9, 1] selected as largest shape fitting within budget
+- **A at startup** starts training against the tracker. **B at startup** starts play.
+- **Tilt left or right** in play mode to move your paddle. **A** switches back to training.
+- **B in training** saves the AI state and switches to play. The serial console shows scores, training progress and save messages.
 
-**PC tools:**
-- find_agent.py: pygame GUI training 20 agents in parallel with play-against-human mode
-- pong_pc.py: exact CLUE replica with hardware monitoring panel (estimated RAM, NVM, timing)
-- optimize_clue.py: on-device shape benchmarking
+## AI and saved state
 
-**Self-play problem:**
-- Shared network self-play caused cooperative equilibrium (both paddles hit straight)
-- Solved by training against human opponent
-- Distance-based opponent miss reward provides asymmetric incentive to aim strategically
+- DQN with 6 inputs, 16 hidden units and 3 actions: left, stay and right (163 parameters).
+- Training uses three-step returns and a 97-entry replay buffer with priority and similarity sampling. Play mode leaves the weights unchanged.
+- The game stores a 665-byte record in the CLUE's non-volatile memory and checks it on startup. Older checkpoints with a different format or shape are not compatible. This version does not import a standalone `weights.bin` from `CIRCUITPY`.
+- `Ai paddle`, `ball.py` and `NEAT shape finder` are legacy files and are not used by the game.
+
+## Troubleshooting
+
+- **ImportError**: Check that the three game files are at the drive root and the libraries are in `CIRCUITPY/lib`.
+- **No saved state** or **Shape mismatch**: Start a new training session. Back up an older checkpoint before pressing **B**, which writes the new record.
+- **Blank screen or startup error**: Open the CircuitPython serial console, reset the CLUE and check the traceback.
+
+The checkpoint format, training and play were checked on desktop with hardware calls stubbed. Display, tilt and persistence across resets still need a CLUE hardware check.
