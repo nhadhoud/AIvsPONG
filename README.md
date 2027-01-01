@@ -18,13 +18,13 @@ Pong on the Adafruit CLUE. Tilt the board to move the bottom paddle and play aga
 
 - DQN with 6 inputs, 16 hidden units and 3 actions: left, stay and right (163 parameters).
 - Training uses three-step returns and a 97-entry replay buffer with priority and similarity sampling. Play mode leaves the weights unchanged.
-- The game stores a 665-byte record in the CLUE's non-volatile memory and checks it on startup. Older checkpoints with a different format or shape are not compatible. This version does not import a standalone `weights.bin` from `CIRCUITPY`.
+- The game stores a 665-byte record in the CLUE's non-volatile memory and checks the format version, parameter count and shape on startup. Older checkpoints with a different format or shape are not compatible. This version does not import a standalone `weights.bin` from `CIRCUITPY`.
 - `Ai paddle`, `ball.py` and `NEAT shape finder` are legacy files and are not used by the game.
 
 ## Troubleshooting
 
 - **ImportError**: Check that the three game files are at the drive root and the libraries are in `CIRCUITPY/lib`.
-- **No saved state** or **Shape mismatch**: Start a new training session. Back up an older checkpoint before pressing **B**, which writes the new record.
+- **No saved state**, **Shape mismatch** or **Checkpoint format mismatch**: Start a new training session. Back up an older checkpoint before pressing **B**, which writes the new record.
 - **Blank screen or startup error**: Open the CircuitPython serial console, reset the CLUE and check the traceback.
 
 The checkpoint format, training and play were checked on desktop with hardware calls stubbed. Display, tilt and persistence across resets still need a CLUE hardware check.
