@@ -25,6 +25,7 @@ SCREEN_INV  = 1.0 / SCREEN_SIZE
 GAMMA_CUBED = GAMMA ** NSTEP
 
 #NVM layout: header 7B, weights 652B, steps 4B, rounds 2B = 665B
+NVM_VERSION = 3
 NVM_HDR_SZ = 7
 NVM_STEPS_OFFSET = NVM_HDR_SZ + N_PARAMS * 4
 NVM_ROUNDS_OFFSET = NVM_STEPS_OFFSET + 4
@@ -393,7 +394,7 @@ class AIPaddle:
         nvm = microcontroller.nvm
         buf = bytearray(NVM_SZ)
         buf[0] = 0xAB
-        buf[1] = 3
+        buf[1] = NVM_VERSION
         buf[2] = N_INP
         buf[3] = N_HID
         buf[4] = N_ACT
@@ -413,6 +414,9 @@ class AIPaddle:
             return
         if nvm[2] != N_INP or nvm[3] != N_HID or nvm[4] != N_ACT:
             print("Shape mismatch")
+            return
+        if nvm[1] != NVM_VERSION or nvm[5] + (nvm[6] << 8) != N_PARAMS:
+            print("Checkpoint format mismatch")
             return
         buf = bytearray(NVM_SZ)
         for i in range(NVM_SZ):
